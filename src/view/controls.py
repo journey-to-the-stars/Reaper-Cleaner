@@ -8,6 +8,7 @@ class ControlsScreen:
         self.title_font = pygame.font.Font(None, 52)
         self.lines = [
             "WASD — передвижение",
+            "Shift — рывок по движению или к курсору",
             "ЛКМ — атака косой",
             "ПКМ (зажать) — зарядка гримуара",
             "ESC — пауза",

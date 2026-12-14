@@ -8,6 +8,9 @@ from src.config.settings import (
 from src.config.assets import SPRITES
 
 
+DASH_COOLDOWN = 1.6
+
+
 def _scale_sprite(name):
     surf = SPRITES.get(name)
     if surf is None:
@@ -32,6 +35,10 @@ class Player(pygame.sprite.Sprite):
         self.hp = PLAYER_HP
         self.max_hp = PLAYER_HP
         self.speed = PLAYER_SPEED
+        self.dash_time = 0.0
+        self.dash_cooldown = 0.0
+        self.dash_direction = pygame.Vector2()
+        self.remainder = pygame.Vector2()
         self.velocity = pygame.math.Vector2(0, 0)
         self.angle = 0.0
 
@@ -59,7 +66,25 @@ class Player(pygame.sprite.Sprite):
 
     def update(self, dt, input_handler, walls):
         dx, dy = input_handler.get_movement()
-        self._handle_movement(dt, dx, dy, walls)
+        self.dash_cooldown = max(0, self.dash_cooldown - dt)
+        if input_handler.dash_pressed and not self.dash_cooldown:
+            direction = pygame.Vector2(dx, dy) or pygame.Vector2(1, 0).rotate(self.angle)
+            self.dash_direction = direction.normalize()
+            self.dash_time = 0.14
+            self.dash_cooldown = DASH_COOLDOWN
+            self.i_frames = max(self.i_frames, 0.2)
+
+        # Keep each step shorter than a wall tile, even on slow frames.
+        remaining = min(dt, 0.25)
+        while remaining > 0:
+            step = min(remaining, 0.025)
+            if self.dash_time > 0:
+                step = min(step, self.dash_time)
+                self._handle_movement(step, *self.dash_direction, walls, speed=960)
+                self.dash_time -= step
+            else:
+                self._handle_movement(step, dx, dy, walls)
+            remaining -= step
         self._update_sprite(dx, dy)
         self._handle_weapons(dt, input_handler)
 
@@ -84,16 +109,20 @@ class Player(pygame.sprite.Sprite):
 
         self.rect = self.image.get_rect(center=self.rect.center)
 
-    def _handle_movement(self, dt, dx, dy, walls):
+    def _handle_movement(self, dt, dx, dy, walls, speed=None):
         self.velocity = pygame.math.Vector2(dx, dy)
         if self.velocity.length() > 0:
             self.velocity.normalize_ip()
-        self.velocity *= self.speed * dt
+        self.velocity *= (speed or self.speed) * dt
 
-        self.rect.x += self.velocity.x
-        self._collide(walls, 'x')
-        self.rect.y += self.velocity.y
-        self._collide(walls, 'y')
+        self.remainder += self.velocity
+        for axis in ("x", "y"):
+            delta = round(getattr(self.remainder, axis))
+            target = getattr(self.rect, axis) + delta
+            setattr(self.rect, axis, target)
+            self._collide(walls, axis)
+            leftover = getattr(self.remainder, axis) - delta
+            setattr(self.remainder, axis, leftover if getattr(self.rect, axis) == target else 0)
 
     def _collide(self, walls, axis):
         for wall in walls:

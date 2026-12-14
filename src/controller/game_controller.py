@@ -367,6 +367,7 @@ class GameController:
                 dr = room.get_door_rect(dp)
                 if dr:
                     wall_rects.append(dr)
+        self.hud.update(dt)
         self.player.update(dt, self.input_handler, wall_rects)
         self.enemies.update(dt, self.player, room.tiles_to_grid())
         for e in self.enemies.sprites():
@@ -392,9 +393,13 @@ class GameController:
 
     def _draw_play(self, with_cursor=True):
         self.renderer.draw_room(self.floor.current_room)
+        center = self.camera.apply(self.player).center
+        aura = self.renderer.aura
+        self.screen.blit(aura, aura.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD)
         self.renderer.draw_sprites(self.enemies)
         self.renderer.draw_sprites(self.projectiles)
         self.renderer.draw_sprites(self.pickups)
+        self.hud.draw_effects(self.screen, self.camera, self.enemies)
         self.renderer.draw_sprite(self.player)
         if self.player.scythe_active:
             spr = SPRITES.get("scythe")
@@ -415,7 +420,7 @@ class GameController:
             pygame.draw.circle(self.screen, (200, 255, 200), pc.center, 10)
         self.renderer.draw_wall_overlay(self.floor.current_room)
         self.minimap.draw(self.screen, self.floor)
-        self.renderer.draw_hud(self.hud)
+        self.hud.draw(self.screen, self.floor.floor_number, len(self.enemies))
         self.debug_overlay.draw(self.screen, self.camera, floor=self.floor, enemies=self.enemies.sprites())
         if with_cursor:
             self.cursor.draw(self.screen)
@@ -524,6 +529,7 @@ class GameController:
             if e in self.player.hit_enemies:
                 continue
             if self.player.is_scythe_hitting(e.rect):
+                self.hud.hit(e, self.player.scythe_damage)
                 e.take_damage(self.player.scythe_damage)
                 self.player.hit_enemies.add(e)
 
@@ -534,7 +540,7 @@ class GameController:
         spread = GRIMOIR_SPREAD
         n = self.player.grimoir_projectiles
         for i in range(n):
-            a = self.player.angle + math.radians((i - (n - 1) / 2) * spread)
+            a = math.radians(self.player.angle) + math.radians((i - (n - 1) / 2) * spread)
             self.projectiles.add(GrimoirFlame(self.player.rect.centerx, self.player.rect.centery, a))
 
     def _check_projectile_hits(self):
@@ -546,6 +552,7 @@ class GameController:
             elif isinstance(p, GrimoirFlame):
                 for e in self.enemies.sprites():
                     if e.rect.colliderect(p.rect):
+                        self.hud.hit(e, p.damage)
                         e.take_damage(p.damage)
                         p.kill()
                         break

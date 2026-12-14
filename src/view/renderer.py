@@ -10,6 +10,11 @@ class Renderer:
     def __init__(self, screen, camera):
         self.screen = screen
         self.camera = camera
+        self.aura = pygame.Surface((220, 220))
+        for radius in range(110, 0, -2):
+            strength = (1 - radius / 110) ** 2
+            color = tuple(int(c * strength) for c in (48, 88, 100))
+            pygame.draw.circle(self.aura, color, (110, 110), radius)
         self._floor = SPRITES.get("floor_lust")
         self._wall_a = SPRITES.get("wall_lust")
         self._wall_b = SPRITES.get("wall_with_star_lust") or self._wall_a
@@ -23,10 +28,13 @@ class Renderer:
                 tile = tiles[y][x]
 
                 if tile == TileType.DOOR:
-                    self.screen.fill(BLACK, (
+                    color = (100, 235, 205) if room.cleared else (237, 72, 103)
+                    center = (x*TILE_SIZE + ox + 16, y*TILE_SIZE + oy + 16)
+                    self.screen.fill((19, 16, 33), (
                         x * TILE_SIZE + ox, y * TILE_SIZE + oy,
                         TILE_SIZE, TILE_SIZE,
                     ))
+                    pygame.draw.circle(self.screen, color, center, 4)
                     continue
 
                 if tile == TileType.WALL:

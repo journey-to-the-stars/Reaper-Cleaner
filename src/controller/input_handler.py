@@ -11,17 +11,21 @@ class InputHandler:
         self.grimoir_held = False
         self.pause_pressed = False
         self.debug_pressed = False
+        self.dash_pressed = False
 
     def handle_events(self, events):
         self.scythe_pressed = False
         self.confirm_pressed = False
         self.pause_pressed = False
         self.debug_pressed = False
+        self.dash_pressed = False
 
         for event in events:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.pause_pressed = True
+                if event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT):
+                    self.dash_pressed = True
                 if event.key == pygame.K_F1:
                     self.debug_pressed = True
                 if event.key in (pygame.K_SPACE, pygame.K_RETURN):
